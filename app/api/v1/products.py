@@ -93,14 +93,26 @@ async def get_products(
     connectivity: Optional[str] = Query(None, max_length=80),
     screen: Optional[str] = Query(None, max_length=80),
     os: Optional[str] = Query(None, max_length=80),
-    enabled_stores: Optional[str] = Query(None, max_length=150),
-    store: Optional[str] = Query(None, max_length=50, description="Filtra productos disponibles en una tienda oficial"),
-    min_stores: Optional[int] = Query(None, ge=1, le=8, description="Mínimo de tiendas con stock activo"),
+    enabled_stores: Optional[str] = Query(
+        None,
+        max_length=150,
+        description="IDs de tiendas separados por comas. Solo sus ofertas participan en la comparación de precios.",
+    ),
+    store: Optional[str] = Query(
+        None,
+        max_length=50,
+        description="Exige una oferta de esta tienda (ID o nombre) y conserva las demás ofertas.",
+    ),
+    min_stores: Optional[int] = Query(
+        None, ge=1, le=8, description="Mínimo de tiendas con oferta tras aplicar enabled_stores.",
+    ),
     sort: Optional[Literal["discount", "price_asc", "price_desc", "stores_desc"]] = Query(
         None,
         description="Ordenamiento opcional (discount, price_asc, price_desc, stores_desc)",
     ),
-    sort_order: Optional[Literal["LOW_TO_HIGH", "HIGH_TO_LOW"]] = Query(None),
+    sort_order: Optional[Literal["LOW_TO_HIGH", "HIGH_TO_LOW"]] = Query(
+        None, description="Orden por precio. Si se indica sort, ese parámetro tiene prioridad.",
+    ),
     preferred_categories: Optional[str] = Query(
         None,
         max_length=400,
@@ -110,9 +122,15 @@ async def get_products(
     offset: int = Query(0, ge=0, description="Desplazamiento para paginación"),
 ):
     """
-    Retorna los productos con precios y fichas técnicas reales extraídas de tiendas de Perú.
-    Soporta tanto parámetros directos (ram, storage, processor, connectivity, tv_resolution,
-    store, min_stores, sort, limit, offset) como cualquier clave canónica dinámica de tech_specs.
+    Devuelve una lista de productos con sus ofertas y fichas técnicas. Admite filtros
+    como `ram`, `storage` y las claves canónicas de `tech_specs`.
+
+    - Con `store=efe`, el producto debe estar en Efe y otra tienda puede ofrecer el mejor precio.
+    - Con `enabled_stores=efe,hiraoka&min_stores=2`, el producto debe estar en ambas tiendas.
+      La API recalcula `bestPrice` y `bestStoreName` entre esas dos ofertas.
+
+    Para recorrer los resultados, usa `limit=10&offset=0` y luego `limit=10&offset=10`
+    con los mismos filtros y orden.
     """
     clean_search = sanitize_input_text(search, max_length=80)
     clean_category = sanitize_input_text(category, max_length=80)

@@ -213,10 +213,21 @@ curl -X GET "http://localhost:8000/api/v1/products?sort_order=LOW_TO_HIGH"
 curl -X GET "http://localhost:8000/api/v1/products?ram=12GB&storage=512GB"
 ```
 
-### 4. Recálculo Dinámico por Tiendas Habilitadas
+### 4. Comparar precios entre tiendas
+
+Para buscar productos disponibles en Efe y ver también lo que cobran otras tiendas, usa `store`.
+
 ```bash
-curl -X GET "http://localhost:8000/api/v1/products?enabled_stores=efe,hiraoka"
+curl "http://localhost:8000/api/v1/products?store=efe&sort=price_asc&limit=10"
 ```
+
+Para comparar solo Efe e Hiraoka, usa `enabled_stores`. Con `min_stores=2`, cada producto debe tener una oferta en ambas tiendas. Quita ese parámetro para incluir los productos disponibles en una sola de ellas.
+
+```bash
+curl "http://localhost:8000/api/v1/products?enabled_stores=efe,hiraoka&min_stores=2&sort=price_asc&limit=10"
+```
+
+En cada resultado, `storePrices` contiene las ofertas que se comparan. `bestPrice` indica el menor precio en soles y `bestStoreName` identifica la tienda que lo ofrece.
 
 ### 5. Detalle de Producto por ID
 ```bash
