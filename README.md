@@ -88,6 +88,14 @@ FinPrice-api/
 
 ---
 
+## Favoritos y alertas de precio
+
+Las rutas de `/api/v1/users/me` requieren el JWT del usuario. Para agregar un favorito, consulta primero `GET /api/v1/users/me/favorites` y añade el nuevo ID a `product_ids`. Envía la lista completa con `PUT /api/v1/users/me/favorites`. **Los productos omitidos se eliminan de favoritos.**
+
+Para recibir avisos, la app registra el dispositivo con `PUT /api/v1/users/me/fcm-token`. El [servicio de notificaciones](app/services/fcm_service.py) evalúa la caída frente al precio de referencia (`baseline_price`). El envío requiere una bajada de al menos S/ 20 y del 3 % a la vez.
+
+Por ejemplo, con un precio de referencia de S/ 1 000, una caída a S/ 980 alcanza el mínimo en soles, pero equivale al 2 %. El servidor conserva la referencia de S/ 1 000. Si el precio baja luego a S/ 970, la caída acumulada alcanza S/ 30 y el 3 %. Tras un envío exitoso a por lo menos un dispositivo, S/ 970 pasa a ser la nueva referencia.
+
 ## 🔐 Seguridad y Blindaje para Producción
 
 ### Inicio de sesión y acceso con JWT

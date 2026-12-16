@@ -168,6 +168,13 @@ async def register_or_update_fcm_token(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_write_db),
 ):
+    """
+    El JWT de la cabecera `Authorization` identifica al usuario. El campo `fcm_token`
+    identifica la instalación de la app que recibirá los avisos de Firebase.
+
+    Si otra cuenta usaba el mismo token, el registro pasa al usuario actual.
+    Usa `notifications_enabled=false` para desactivar los avisos en ese dispositivo.
+    """
     user_id = str(current_user.id)
     clean_token = _clean_fcm_token(payload.fcm_token)
     clean_platform = _clean_platform(payload.platform)
@@ -259,12 +266,17 @@ async def delete_fcm_token(
 @router.get(
     "/favorites",
     response_model=UserFavoritesResponseSchema,
-    summary="Listar productos favoritos sincronizados del usuario actual con baseline_price",
+    summary="Consultar favoritos y precios de referencia",
 )
 async def get_my_favorites(
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_write_db),
 ):
+    """
+    Devuelve los identificadores en `product_ids` y el detalle de cada producto en `favorites`.
+    Para evaluar una bajada de precio, el servidor compara el precio actual con
+    `baseline_price`. Este campo puede ser nulo si aún falta un precio de referencia.
+    """
     rows = list(
         (
             await session.execute(
@@ -282,13 +294,23 @@ async def get_my_favorites(
 @router.put(
     "/favorites",
     response_model=UserFavoritesResponseSchema,
-    summary="Sincronizar favoritos del usuario actual e inicializar baseline_price en vivo",
+    summary="Reemplazar la lista completa de favoritos del usuario",
 )
 async def sync_my_favorites(
     payload: SyncFavoritesRequestSchema,
     current_user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_write_db),
 ):
+    """
+    Envía en `product_ids` hasta 200 identificadores, incluidos los favoritos que
+    quieres conservar. El servidor elimina los que falten y descarta los duplicados.
+
+    **Atención:** tanto `{"product_ids": []}` como `{}` vacían la lista.
+
+    Para agregar un producto, consulta primero `GET /api/v1/users/me/favorites`,
+    añade su ID a la lista recibida y envía la lista completa. Repetir la misma
+    selección conserva los precios de referencia ya establecidos.
+    """
     clean_ids = _clean_product_ids(payload.product_ids)
     target_set = set(clean_ids)
     now = utc_now_naive()
