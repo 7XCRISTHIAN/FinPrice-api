@@ -71,11 +71,11 @@ FinPrice-api/
 
 | Retailer | Dominio Oficial | Extractor Específico | Estrategia de Extracción Real |
 | :--- | :--- | :--- | :--- |
-| **Falabella CMR** | `falabella.com.pe` | [`app/collectors/parsers/falabella.py`](file:///Users/juniorsampicordova/FinPrice-api/app/collectors/parsers/falabella.py) | `__NEXT_DATA__` (`productData.variants[0].prices`), precios CMR e imágenes en `media.falabella.com`. |
-| **Tiendas Efe** | `efe.com.pe` | [`app/collectors/parsers/conectaretail.py`](file:///Users/juniorsampicordova/FinPrice-api/app/collectors/parsers/conectaretail.py) | Magento 2 `[data-price-amount]`, `.price-wrapper .price`, JSON-LD `Product` y `og:image`. |
-| **La Curacao** | `lacuracao.pe` | [`app/collectors/parsers/conectaretail.py`](file:///Users/juniorsampicordova/FinPrice-api/app/collectors/parsers/conectaretail.py) | Magento 2 Conecta Retail `[data-price-amount]`, precio de oferta y precio de lista tachado. |
-| **Hiraoka** | `hiraoka.com.pe` | [`app/collectors/parsers/hiraoka.py`](file:///Users/juniorsampicordova/FinPrice-api/app/collectors/parsers/hiraoka.py) | Magento 2 JSON-LD `SalePrice` vs `ListPrice`, `meta[property="product:price:amount"]` e imagen oficial. |
-| **Ripley** | `simple.ripley.com.pe` | [`app/collectors/parsers/ripley.py`](file:///Users/juniorsampicordova/FinPrice-api/app/collectors/parsers/ripley.py) | `__NEXT_DATA__` (`detailProps.data.product.parentpricestock.price`) extrayendo precio Ripley, internet y lista. |
+| **Falabella CMR** | `falabella.com.pe` | [`app/collectors/parsers/falabella.py`](app/collectors/parsers/falabella.py) | `__NEXT_DATA__` (`productData.variants[0].prices`), precios CMR e imágenes en `media.falabella.com`. |
+| **Tiendas Efe** | `efe.com.pe` | [`app/collectors/parsers/conectaretail.py`](app/collectors/parsers/conectaretail.py) | Magento 2 `[data-price-amount]`, `.price-wrapper .price`, JSON-LD `Product` y `og:image`. |
+| **La Curacao** | `lacuracao.pe` | [`app/collectors/parsers/conectaretail.py`](app/collectors/parsers/conectaretail.py) | Magento 2 Conecta Retail `[data-price-amount]`, precio de oferta y precio de lista tachado. |
+| **Hiraoka** | `hiraoka.com.pe` | [`app/collectors/parsers/hiraoka.py`](app/collectors/parsers/hiraoka.py) | Magento 2 JSON-LD `SalePrice` vs `ListPrice`, `meta[property="product:price:amount"]` e imagen oficial. |
+| **Ripley** | `simple.ripley.com.pe` | [`app/collectors/parsers/ripley.py`](app/collectors/parsers/ripley.py) | `__NEXT_DATA__` (`detailProps.data.product.parentpricestock.price`) extrayendo precio Ripley, internet y lista. |
 
 ---
 
@@ -89,6 +89,16 @@ FinPrice-api/
 ---
 
 ## 🔐 Seguridad y Blindaje para Producción
+
+### Inicio de sesión y acceso con JWT
+
+1. El cliente envía el correo y la contraseña a `POST /api/v1/auth/login`. En [app/api/v1/auth.py](app/api/v1/auth.py), `login_user` comprueba las credenciales y verifica que la cuenta esté activa y el correo confirmado.
+2. En [app/core/auth.py](app/core/auth.py), `create_access_token` firma un JWT que incluye el identificador del usuario (`sub`) y el vencimiento (`exp`). El cliente recibe el token en el campo `access_token`.
+3. Para consultar `GET /api/v1/auth/me`, el cliente envía la cabecera `Authorization: Bearer <token>`. La dependencia `get_current_user` llama a `decode_access_token` para validar la firma y el vencimiento. Luego busca la cuenta activa por su identificador.
+
+En [las rutas de ofertas comunitarias](app/api/v1/community.py), cualquier persona puede consultar las ofertas. Publicar, editar y eliminar requieren una sesión válida. Si falta el token o ha vencido, la API responde con `401`. Si otro usuario intenta editar o eliminar una oferta ajena, [el servicio de catálogo](app/services/catalog_service.py) comprueba la autoría y responde con `403`.
+
+### Controles del servidor
 
 - **Protección de Sincronización Manual**: `POST /api/v1/collectors/sync` exige la cabecera `X-API-Key`, validada con `secrets.compare_digest` para evitar ataques de temporización.
 - **Rate Limiting Inteligente por IP**: 60 peticiones/minuto en lectura y 5 peticiones/minuto en escritura/sincronización con respuesta HTTP 429 y cabecera `Retry-After`.
@@ -219,8 +229,14 @@ curl -X GET "http://localhost:8000/api/v1/stores"
 ```
 
 ### 7. Registro de Oferta Física Comunitaria (con Ubigeo Perú)
+
+En Bash, usa el valor de `access_token` que devolvió el inicio de sesión. El siguiente ejemplo lee el token sin mostrarlo en pantalla. Sustituye `productId` por un identificador del catálogo local.
+
 ```bash
+read -rs -p "Token de acceso: " FINPRICE_TOKEN
+echo
 curl -X POST "http://localhost:8000/api/v1/community-offers" \
+  -H "Authorization: Bearer $FINPRICE_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "productId": "prod_samsung_s25_ultra",
@@ -229,9 +245,9 @@ curl -X POST "http://localhost:8000/api/v1/community-offers" \
     "province": "Chiclayo",
     "district": "Chiclayo",
     "priceFound": 3699.00,
-    "comment": "Precio exclusivo en vitrina con boleta",
-    "authorName": "Carlos M."
+    "comment": "Precio exclusivo en vitrina con boleta"
   }'
+unset FINPRICE_TOKEN
 ```
 
 ### 8. Disparo Manual de Sincronización en Vivo (Protegido)
